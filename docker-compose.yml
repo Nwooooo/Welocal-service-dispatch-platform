@@ -1,0 +1,68 @@
+# Full stack: MySQL + Redis + RabbitMQ + backend (docker profile) + frontend.
+# Demo credentials only — change every password before any real deployment.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: dispatch
+      MYSQL_USER: dispatch
+      MYSQL_PASSWORD: dispatch-demo
+      MYSQL_ROOT_PASSWORD: root-demo
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: dispatch
+      RABBITMQ_DEFAULT_PASS: dispatch-demo
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: dispatch
+      MYSQL_USER: dispatch
+      MYSQL_PASSWORD: dispatch-demo
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: dispatch
+      RABBITMQ_PASSWORD: dispatch-demo
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-demo-only-secret-change-me-in-production-0123456789}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql-data:
