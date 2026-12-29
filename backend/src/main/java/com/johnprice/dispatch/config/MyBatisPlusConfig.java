@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerIntercept
 import com.johnprice.dispatch.security.TenantContext;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.schema.Column;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -37,7 +38,7 @@ public class MyBatisPlusConfig {
             }
 
             @Override
-            public boolean ignoreInsert(String tableName, String columnName) {
+            public boolean ignoreInsert(java.util.List<Column> columns, String tenantIdColumn) {
                 // Inserts always set tenant_id explicitly in the service layer
                 // (seed data and platform operations create rows for other
                 // tenants); the interceptor guards reads/updates/deletes.

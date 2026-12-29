@@ -139,9 +139,21 @@ class DispatchFlowIntegrationTest {
 
     @Test
     void autoDispatchSkipsBusyTechnician() {
+        // AC cleaning (APPLIANCE) has two BEILIN technicians; daily cleaning
+        // has only one, so it cannot demonstrate load/conflict avoidance.
+        TenantContext.set(TenantContext.PLATFORM_TENANT_ID);
+        ServiceItem acClean = serviceItemMapper.selectOne(new LambdaQueryWrapper<ServiceItem>()
+                .eq(ServiceItem::getTenantId, customer1.tenantId())
+                .like(ServiceItem::getName, "AC Cleaning")
+                .last("LIMIT 1"));
         LocalDateTime start = LocalDateTime.now().plusDays(6).withHour(9).withMinute(0);
-        ServiceOrder first = createOrder(start, null);
-        ServiceOrder second = createOrder(start.plusMinutes(30), null);
+        TenantContext.set(customer1.tenantId());
+        ServiceOrder first = orderService.create(new OrderService.CreateOrderCommand(
+                null, null, acClean.getId(), "BEILIN", "Test address (fictional)",
+                start, false, null, "integration test"), customer1, null);
+        ServiceOrder second = orderService.create(new OrderService.CreateOrderCommand(
+                null, null, acClean.getId(), "BEILIN", "Test address (fictional)",
+                start.plusMinutes(30), false, null, "integration test"), customer1, null);
 
         TenantContext.set(dispatcher1.tenantId());
         ServiceOrder dispatchedFirst = orderService.autoDispatch(first.getId(), dispatcher1);
