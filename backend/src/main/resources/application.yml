@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: local-service-dispatch-platform
+  # Default "demo" profile: zero external services.
+  # H2 in MySQL-compatibility mode, in-process notification delivery, no Redis/RabbitMQ needed.
+  datasource:
+    url: jdbc:h2:mem:dispatch;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: Asia/Shanghai
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+app:
+  jwt:
+    # Demo-only default. Override APP_JWT_SECRET in any real deployment.
+    secret: ${APP_JWT_SECRET:demo-only-secret-change-me-in-production-0123456789}
+    ttl-hours: 12
+  platform-fee-rate: 0.10
+  messaging:
+    mode: local
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.johnprice.dispatch: INFO
