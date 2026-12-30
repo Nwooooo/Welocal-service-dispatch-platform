@@ -3,7 +3,9 @@ package com.johnprice.dispatch.controller;
 import com.johnprice.dispatch.common.ApiResponse;
 import com.johnprice.dispatch.security.CurrentUser;
 import com.johnprice.dispatch.service.DemoDataInitializer;
+import com.johnprice.dispatch.common.BusinessException;
 import com.johnprice.dispatch.service.NotificationService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,10 +19,10 @@ import java.util.Map;
 public class NotificationController {
 
     private final NotificationService notificationService;
-    private final DemoDataInitializer demoDataInitializer;
+    private final ObjectProvider<DemoDataInitializer> demoDataInitializer;
 
     public NotificationController(NotificationService notificationService,
-                                  DemoDataInitializer demoDataInitializer) {
+                                  ObjectProvider<DemoDataInitializer> demoDataInitializer) {
         this.notificationService = notificationService;
         this.demoDataInitializer = demoDataInitializer;
     }
@@ -43,7 +45,11 @@ public class NotificationController {
     @PostMapping("/admin/demo/reset")
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     public ApiResponse<?> resetDemo() {
-        demoDataInitializer.reset();
+        DemoDataInitializer initializer = demoDataInitializer.getIfAvailable();
+        if (initializer == null) {
+            throw BusinessException.notFound("demo mode is disabled");
+        }
+        initializer.reset();
         return ApiResponse.ok(Map.of("done", true));
     }
 }

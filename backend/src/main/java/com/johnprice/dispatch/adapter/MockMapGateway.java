@@ -1,8 +1,6 @@
 package com.johnprice.dispatch.adapter;
 
-import org.springframework.stereotype.Component;
-
-@Component
+/** Selected by GatewayConfig when no real map provider is configured. */
 public class MockMapGateway implements MapGateway {
 
     @Override

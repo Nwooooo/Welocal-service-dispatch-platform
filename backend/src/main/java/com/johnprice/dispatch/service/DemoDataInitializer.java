@@ -36,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -49,7 +50,13 @@ import java.util.Map;
  * price snapshots and notifications look exactly like live traffic.
  * All demo accounts use password {@code demo1234} (see README).
  */
+/**
+ * Demo seeding is ON only when app.demo.enabled=true (the default demo
+ * profile). Production deployments must set APP_DEMO_ENABLED=false so no
+ * public weak-password accounts are ever created on an empty database.
+ */
 @Component
+@ConditionalOnProperty(name = "app.demo.enabled", havingValue = "true", matchIfMissing = true)
 public class DemoDataInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataInitializer.class);
@@ -119,7 +126,7 @@ public class DemoDataInitializer implements ApplicationRunner {
         try {
             if (tenantMapper.selectCount(null) == 0) {
                 seed();
-                log.info("demo data seeded (accounts in README, password {})", DEMO_PASSWORD);
+                log.info("demo data seeded (accounts and password are documented in README; disable app.demo.enabled in production)");
             }
         } finally {
             TenantContext.clear();

@@ -26,6 +26,10 @@ public class BusinessException extends RuntimeException {
         return new BusinessException(409, message);
     }
 
+    public static BusinessException tooManyRequests(String message) {
+        return new BusinessException(429, message);
+    }
+
     public int getCode() {
         return code;
     }

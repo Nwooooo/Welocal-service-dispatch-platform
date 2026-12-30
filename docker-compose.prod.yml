@@ -1,0 +1,197 @@
+# Production-oriented Compose stack for the local service dispatch platform.
+#
+# Differences from docker-compose.yml (local demo):
+#   - secrets come from .env (see .env.example); required values fail fast
+#   - only the frontend HTTP port is published; MySQL / Redis / RabbitMQ /
+#     backend stay on the internal Compose network
+#   - restart policy, healthchecks, named data volumes, log rotation
+#   - Redis requires a password; RabbitMQ management UI is not published
+#
+# Usage (see docs/deployment.md):
+#   cp .env.example .env   # then fill in real secrets, never commit .env
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+#
+# NOTE: terminate HTTPS in a reverse proxy in front of the frontend service
+# (or bind HTTP_PORT to 127.0.0.1 and proxy to it). Do not expose this stack
+# to the internet over plain HTTP. See docs/deployment.md.
+
+name: dispatch-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-restart: &default-restart
+  restart: unless-stopped
+
+services:
+  mysql:
+    image: mysql:8.4
+    <<: *default-restart
+    logging: *default-logging
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dispatch}
+      MYSQL_USER: ${MYSQL_USER:-dispatch}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      TZ: ${TZ:-Asia/Shanghai}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    # No published ports: reachable only from other services on the
+    # Compose network. Use `docker compose exec mysql mysql ...` for admin.
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    <<: *default-restart
+    logging: *default-logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    # Password read from the environment inside the container so it does
+    # not appear in the container's command line.
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+  rabbitmq:
+    # Management plugin image kept for parity with the demo stack, but no
+    # port (5672 / 15672) is published; reach it only via the internal
+    # network or an SSH tunnel. Switch to rabbitmq:3-alpine to drop the
+    # management UI entirely.
+    image: rabbitmq:3-management-alpine
+    <<: *default-restart
+    logging: *default-logging
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dispatch}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend
+    image: dispatch-backend:${IMAGE_TAG:-latest}
+    <<: *default-restart
+    logging: *default-logging
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      TZ: ${TZ:-Asia/Shanghai}
+      # JVM picks this up automatically; the Dockerfile ENTRYPOINT is
+      # `java -jar app.jar` and does not expand JAVA_OPTS.
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms256m -Xmx768m}
+      # Database (read by application-docker.yml)
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dispatch}
+      MYSQL_USER: ${MYSQL_USER:-dispatch}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      # Redis (host read by application-docker.yml; password via Spring
+      # relaxed binding -> spring.data.redis.password)
+      REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      # RabbitMQ (read by application-docker.yml)
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-dispatch}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+      # JWT signing secret (relaxed binding -> app.jwt.secret).
+      # Required, no default: the demo default in application.yml must
+      # never sign production tokens. Use >= 32 random characters.
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?set APP_JWT_SECRET in .env}
+      APP_JWT_TTL_HOURS: ${APP_JWT_TTL_HOURS:-12}
+      APP_PLATFORM_FEE_RATE: ${APP_PLATFORM_FEE_RATE:-0.10}
+      # --- Reserved integration settings -------------------------------
+      # Consumed by the payment / SMS / map adapter work; harmless if the
+      # running build does not read them yet. Keep provider=mock/none
+      # until real credentials are configured. See docs/deployment.md.
+      APP_PAYMENT_PROVIDER: ${APP_PAYMENT_PROVIDER:-none}
+      APP_SMS_PROVIDER: ${APP_SMS_PROVIDER:-mock}
+      APP_MAP_PROVIDER: ${APP_MAP_PROVIDER:-mock}
+      WECHAT_PAY_MCH_ID: ${WECHAT_PAY_MCH_ID:-}
+      WECHAT_PAY_APP_ID: ${WECHAT_PAY_APP_ID:-}
+      WECHAT_PAY_API_V3_KEY: ${WECHAT_PAY_API_V3_KEY:-}
+      WECHAT_PAY_PRIVATE_KEY_PATH: ${WECHAT_PAY_PRIVATE_KEY_PATH:-}
+      WECHAT_PAY_NOTIFY_URL: ${WECHAT_PAY_NOTIFY_URL:-}
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+      ALIPAY_PUBLIC_KEY: ${ALIPAY_PUBLIC_KEY:-}
+      ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
+      SMS_ACCESS_KEY_ID: ${SMS_ACCESS_KEY_ID:-}
+      SMS_ACCESS_KEY_SECRET: ${SMS_ACCESS_KEY_SECRET:-}
+      SMS_SIGN_NAME: ${SMS_SIGN_NAME:-}
+      SMS_TEMPLATE_CODE: ${SMS_TEMPLATE_CODE:-}
+      MAP_API_KEY: ${MAP_API_KEY:-}
+    # No published ports: the frontend nginx proxies /api and /ws here.
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      # The backend image (eclipse-temurin JRE) has no curl/wget and the
+      # app has no actuator dependency yet, so probe the TCP port with
+      # bash. Replace with an /actuator/health check once actuator lands.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 40s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  frontend:
+    build:
+      context: ./frontend
+    image: dispatch-frontend:${IMAGE_TAG:-latest}
+    <<: *default-restart
+    logging: *default-logging
+    ports:
+      # The only published port. Put an HTTPS reverse proxy in front, or
+      # set HTTP_BIND=127.0.0.1 when the proxy runs on the same host.
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  mysql-data:
+    name: dispatch-prod-mysql-data
+  redis-data:
+    name: dispatch-prod-redis-data
+  rabbitmq-data:
+    name: dispatch-prod-rabbitmq-data

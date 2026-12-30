@@ -1,0 +1,1 @@
+{"appid":"","description":"本地生活派单平台客户/师傅端（uni-app，H5 优先）","h5":{"router":{"base":"./","mode":"hash"},"title":"本地生活派单"},"mp-weixin":{"appid":"","setting":{"urlCheck":false},"usingComponents":true},"name":"本地生活派单","transformPx":false,"versionCode":"100","versionName":"0.1.0","vueVersion":"3"}

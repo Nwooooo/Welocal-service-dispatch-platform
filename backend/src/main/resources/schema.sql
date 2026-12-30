@@ -104,6 +104,10 @@ CREATE TABLE IF NOT EXISTS service_order (
     remark            VARCHAR(512),
     rating            INT,
     rating_comment    VARCHAR(512),
+    payment_status    VARCHAR(32)   NOT NULL DEFAULT 'UNPAID',
+    paid_amount       DECIMAL(12,2),
+    payment_channel   VARCHAR(32),
+    paid_at           TIMESTAMP,
     version           INT           NOT NULL DEFAULT 0,
     created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -196,4 +200,35 @@ CREATE TABLE IF NOT EXISTS settlement_line (
     platform_fee     DECIMAL(12,2) NOT NULL,
     technician_income DECIMAL(12,2) NOT NULL,
     UNIQUE (statement_id, order_id)
+);
+
+CREATE TABLE IF NOT EXISTS payment_transaction (
+    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id        BIGINT        NOT NULL,
+    order_id         BIGINT        NOT NULL,
+    order_no         VARCHAR(64)   NOT NULL,
+    channel          VARCHAR(32)   NOT NULL,
+    out_trade_no     VARCHAR(64)   NOT NULL UNIQUE,
+    channel_trade_no VARCHAR(128),
+    amount           DECIMAL(12,2) NOT NULL,
+    status           VARCHAR(32)   NOT NULL DEFAULT 'CREATED',
+    callback_digest  VARCHAR(128),
+    reconcile_status VARCHAR(32)   NOT NULL DEFAULT 'UNCHECKED',
+    paid_at          TIMESTAMP,
+    refunded_at      TIMESTAMP,
+    created_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     BIGINT      NOT NULL DEFAULT 0,
+    operator_id   BIGINT,
+    operator_role VARCHAR(32),
+    action        VARCHAR(64) NOT NULL,
+    target_type   VARCHAR(64),
+    target_id     VARCHAR(128),
+    detail        VARCHAR(512),
+    client_ip     VARCHAR(64),
+    created_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

@@ -33,6 +33,11 @@ public class ServiceOrder {
     private String remark;
     private Integer rating;
     private String ratingComment;
+    // payment snapshot, updated by PaymentService on verified callback
+    private String paymentStatus;   // UNPAID / PAID / REFUNDED
+    private BigDecimal paidAmount;
+    private String paymentChannel;
+    private LocalDateTime paidAt;
     @Version
     private Integer version;
     private LocalDateTime createdAt;
@@ -82,6 +87,14 @@ public class ServiceOrder {
     public void setRating(Integer rating) { this.rating = rating; }
     public String getRatingComment() { return ratingComment; }
     public void setRatingComment(String ratingComment) { this.ratingComment = ratingComment; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public BigDecimal getPaidAmount() { return paidAmount; }
+    public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+    public String getPaymentChannel() { return paymentChannel; }
+    public void setPaymentChannel(String paymentChannel) { this.paymentChannel = paymentChannel; }
+    public LocalDateTime getPaidAt() { return paidAt; }
+    public void setPaidAt(LocalDateTime paidAt) { this.paidAt = paidAt; }
     public Integer getVersion() { return version; }
     public void setVersion(Integer version) { this.version = version; }
     public LocalDateTime getCreatedAt() { return createdAt; }

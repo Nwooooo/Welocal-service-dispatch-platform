@@ -37,6 +37,36 @@ app:
   platform-fee-rate: 0.10
   messaging:
     mode: local
+  # Demo seeding (public weak-password accounts). MUST be false in production.
+  demo:
+    enabled: ${APP_DEMO_ENABLED:true}
+  security:
+    login-max-failures: 5
+    login-window-minutes: 15
+    login-lock-minutes: 15
+    refresh-ttl-days: 30
+  cors:
+    # Comma-separated origin patterns; restrict to your real domains in production.
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+  # Third-party gateways: mock until real credentials are configured.
+  # Selecting a real provider without a bundled implementation fails fast.
+  sms:
+    provider: ${APP_SMS_PROVIDER:mock}
+    access-key: ${APP_SMS_ACCESS_KEY:}
+    sign-name: ${APP_SMS_SIGN_NAME:}
+  map:
+    provider: ${APP_MAP_PROVIDER:mock}
+    api-key: ${APP_MAP_API_KEY:}
+  payment:
+    channel: ${APP_PAYMENT_CHANNEL:mock}
+    mock-secret: ${APP_PAYMENT_MOCK_SECRET:demo-mock-pay-secret}
+    wechat:
+      mch-id: ${APP_PAYMENT_WECHAT_MCH_ID:}
+      app-id: ${APP_PAYMENT_WECHAT_APP_ID:}
+      api-v3-key: ${APP_PAYMENT_WECHAT_API_V3_KEY:}
+    alipay:
+      app-id: ${APP_PAYMENT_ALIPAY_APP_ID:}
+      private-key: ${APP_PAYMENT_ALIPAY_PRIVATE_KEY:}
 
 server:
   port: 8080

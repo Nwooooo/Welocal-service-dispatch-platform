@@ -31,6 +31,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             try {
                 Claims claims = jwtService.parse(header.substring(7));
+                if (jwtService.isRefreshToken(claims)) {
+                    throw new IllegalArgumentException("refresh token cannot call APIs");
+                }
                 Role role = Role.valueOf(claims.get("role", String.class));
                 CurrentUser user = new CurrentUser(
                         claims.get("uid", Number.class).longValue(),
